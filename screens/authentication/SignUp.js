@@ -93,7 +93,7 @@ export default function SignUp({ navigation }) {
   const [phone_number, onChangePhone] = useState("");
   const [full_phone, setFullPhone] = useState("");
   const [country_code, onChangeCountryCode] = useState("+1");
-  const [country_name, onChangeCountryName] = useState("United States");
+  const [country_name, onChangeCountryName] = useState("US");
 
   const [password, onChangePassword] = useState("");
   const [repeatPassword, onChangeRepeatPassword] = useState("");
@@ -262,7 +262,7 @@ export default function SignUp({ navigation }) {
 
       <View style={styles.fieldContainer}>
         <View style={styles.textDescriptionContainer}>
-          <Text>Zone</Text>
+          <Text>Country</Text>
         </View>
         <Input
           value={country_name}
