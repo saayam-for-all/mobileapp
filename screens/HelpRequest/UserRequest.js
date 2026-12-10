@@ -76,6 +76,7 @@ export default function UserRequest({ isEdit = false, onClose, requestItem = {} 
     requestPriorityId: 1,
     requestCategory: isEdit && requestItem?.category ? requestItem.category : '0.0.0.0.0',
     requestSubCategory: '',
+    requestSubSubCategory: '',
     requestTypeId: 1,
     location: '',
     requestSubject: isEdit && requestItem?.subject ? requestItem.subject : '',
@@ -94,6 +95,7 @@ export default function UserRequest({ isEdit = false, onClose, requestItem = {} 
 
   const [categories, setCategories] = useState({});
   const [subCategories, setSubCategories] = useState([]);
+  const [subSubCategories, setSubSubCategories] = useState([]);
   // Dynamic form for categories
   // Dynamic additional fields state
   const [additionalFieldValues, setAdditionalFieldValues] = useState({});
@@ -163,7 +165,10 @@ export default function UserRequest({ isEdit = false, onClose, requestItem = {} 
       Alert.alert('Error', 'User not authenticated properly. Please log in again.');
       return;
     }
-    const categoryId = formData.requestSubCategory || formData.requestCategory;
+    const categoryId =
+      formData.requestSubSubCategory ||
+      formData.requestSubCategory ||
+      formData.requestCategory;
     const requestBody = {
       requesterId: authUser?.attributes?.userDbId,
       requestSubject: formData.requestSubject,
@@ -357,8 +362,19 @@ export default function UserRequest({ isEdit = false, onClose, requestItem = {} 
     if (categories[formData.requestCategory]) {
       setSubCategories(categories[formData.requestCategory].subCategories);
       updateFormData('requestSubCategory', '');
+      setSubSubCategories([]);
+      updateFormData('requestSubSubCategory', '');
     }
   }, [formData.requestCategory]);
+
+  useEffect(() => {
+    const selectedSubCategory = subCategories?.find(
+      (subCat) => subCat.catId === formData.requestSubCategory
+    );
+
+    setSubSubCategories(selectedSubCategory?.subCategories || []);
+    updateFormData('requestSubSubCategory', '');
+  }, [formData.requestSubCategory, subCategories]);
 
   useEffect(() => {
     if (formData.requestTypeId === 0 && !formData.location) {
@@ -434,9 +450,37 @@ export default function UserRequest({ isEdit = false, onClose, requestItem = {} 
                 />
               </View>
             )}
+            {subSubCategories.length > 0 && (
+              <View style={styles.field}>
+                <Text style={styles.label}>Subcategory Type</Text>
+                <RNPickerSelect
+                  onValueChange={(value) =>
+                    updateFormData('requestSubSubCategory', value)
+                  }
+                  items={subSubCategories.map((subSubCat) => ({
+                    label: t(
+                      `categories:REQUEST_CATEGORIES.${categories[formData.requestCategory]?.catName}.SUBCATEGORIES.${subCategories.find(sub => sub.catId === formData.requestSubCategory)?.catName}.SUBCATEGORIES.${subSubCat.catName}.LABEL`,
+                      {
+                        defaultValue: subSubCat.catName
+                          .replace(/_/g, ' ')
+                          .toLowerCase()
+                          .replace(/\b\w/g, (char) => char.toUpperCase())
+                      }
+                    ),
+                    value: subSubCat.catId,
+                  }))}
+                  value={formData.requestSubSubCategory}
+                  style={{
+                    inputIOS: pickerSelectStyles.inputIOS,
+                    inputIOSContainer: pickerSelectStyles.inputIOSContainer,
+                    inputAndroid: pickerSelectStyles.inputAndroid,
+                  }}
+                />
+              </View>
+            )}
             {/* Dynamic additional fields from metadata */}
             <DynamicAdditionalFields
-              catId={formData.requestSubCategory}
+              catId={formData.requestSubSubCategory || formData.requestSubCategory}
               onChange={setAdditionalFieldValues}
             />
 
