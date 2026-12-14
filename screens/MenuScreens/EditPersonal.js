@@ -1,3 +1,4 @@
+import { countryName } from "../../utils/profileCountry";
 import { useState, useEffect } from "react";
 import { View, Text, TextInput, StyleSheet, TouchableOpacity, Alert } from "react-native";
 import RNPickerSelect from "react-native-picker-select";
@@ -165,7 +166,7 @@ const EditPersonal = () => {
 
   useEffect(() => {
     if (user?.attributes?.["custom:Country"]) {
-      setCountry(user.attributes["custom:Country"]);
+      setCountry(countryName(user.attributes["custom:Country"]));
     }
   }, [user]);
 
@@ -181,7 +182,7 @@ const EditPersonal = () => {
           if (parsed.streetAddress) setStreetAddress(parsed.streetAddress);
           if (parsed.streetAddress2) setStreetAddress2(parsed.streetAddress2);
           if (parsed.city) setCity(parsed.city);
-          if (parsed.country) setCountry(parsed.country);
+          if (parsed.country) setCountry(countryName(parsed.country));
           if (parsed.state) setState(parsed.state);
           if (parsed.zipCode) setZipCode(parsed.zipCode);
           if (parsed.language) setLanguage(parsed.language);

@@ -1,3 +1,4 @@
+import { countryName } from "../utils/profileCountry";
 import React, { useState, useEffect, useCallback } from "react";
 import { useIsFocused } from "@react-navigation/native";
 import {
@@ -136,7 +137,7 @@ export default function Profile({ signOut }) {
       );
       setEmail(user.attributes.email);
       setPhone(user.attributes.phone_number);
-      setCountry(user.attributes["custom:Country"]);
+      setCountry(countryName(user.attributes["custom:Country"]));
     }
   }, [user]);
 

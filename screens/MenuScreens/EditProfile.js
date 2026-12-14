@@ -3,7 +3,7 @@ import React, { useState, useEffect } from "react";
 import { useNavigation } from "@react-navigation/native";
 import { View, Text, TextInput, StyleSheet, TouchableOpacity, Alert } from "react-native";
 import { fetchAuthSession, fetchUserAttributes, updateUserAttributes } from 'aws-amplify/auth';
-import { countriesList } from "../../data/countries";
+import { countryOptions, countryValue } from "../../utils/profileCountry";
 import useAuthUser from "../../hooks/useAuthUser";
 import RNPickerSelect from "react-native-picker-select";
 import { useTranslation } from "react-i18next";
@@ -19,6 +19,10 @@ const EditProfile = () => {
   const [primaryPhoneNumber, setPrimaryPhoneNumber] = useState("");
   const [secondaryPhoneNumber, setSecondaryPhoneNumber] = useState("");
   const [zoneinfo, setzoneinfo] = useState("");
+  // Keep unrecognized legacy values selectable until the user replaces them.
+  const countryItems = zoneinfo && !countryOptions.some(item => item.value === zoneinfo)
+    ? [...countryOptions, { label: zoneinfo, value: zoneinfo }]
+    : countryOptions;
   const [needVerification, setNeedVerification] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [backupProfile, setBackupProfile] = useState({});
@@ -52,7 +56,7 @@ const EditProfile = () => {
           primaryPhoneNumber: phone_number || "",
           secondaryEmail: "",
           secondaryPhoneNumber: "",
-          zoneinfo: zoneinfoAttr || "",
+          zoneinfo: countryValue(zoneinfoAttr),
         };
 
         setFirstName(profileData.firstName);
@@ -258,9 +262,9 @@ const EditProfile = () => {
       />
 
       <RNPickerSelect
-        onValueChange={(value) => setzoneinfo(value)}
-        items={countriesList}
-        value={zoneinfo}
+        onValueChange={(value) => setzoneinfo(value ?? "")}
+        items={countryItems}
+        value={zoneinfo || null}
         disabled={!isEditing}
         placeholder={{ label: t("SELECT_COUNTRY"), value: null }}
         useNativeAndroidPickerStyle={false}
