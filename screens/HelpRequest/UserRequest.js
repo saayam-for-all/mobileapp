@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, Switch, Alert, StyleSheet, ScrollView, Platform, TouchableOpacity } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import RNPickerSelect from 'react-native-picker-select';
@@ -15,7 +15,14 @@ import DynamicAdditionalFields from './Categories/DynamicAdditionalFields';
 import useAuthUser from '../../hooks/useAuthUser';
 import LocationSearchModal from '../../components/LocationSearchModal';
 
-import { createRequest, getCategories, getEnums, predictCategories, checkProfanity } from '../../services/requestServices';
+import {
+  createRequest,
+  getCategories,
+  getEnums,
+  predictCategories,
+  checkProfanity,
+  generateSubject
+} from '../../services/requestServices';
 import { Tab, Tabs } from '../../components/Tabs';
 import { colors, borderRadius } from '../../styles/theme';
 
@@ -36,6 +43,7 @@ const languageOptions = languagesData.map((lang) => ({
 export default function UserRequest({ isEdit = false, onClose, requestItem = {} }) {
   const { t, i18n } = useTranslation(["common", "categories"]);
   const [loading, setLoading] = useState(false);
+  const hasUserEditedSubjectRef = useRef(false);
   const authUser = useAuthUser();
 
   const [isLocationModalVisible, setIsLocationModalVisible] = useState(false);
@@ -117,7 +125,30 @@ export default function UserRequest({ isEdit = false, onClose, requestItem = {} 
     setDescription(capped);
     updateFormData('requestDescription', capped);
   };
+  const handleGenerateSubject = async () => {
+    const text = formData.requestDescription.trim();
+    let subject = formData.requestSubject.trim();
 
+    if (!isEdit && !hasUserEditedSubjectRef.current && text.length >= 10) {
+      try {
+        const response = await generateSubject(text);
+        const generatedSubject = response?.body?.subject;
+
+        if (typeof generatedSubject === 'string' && generatedSubject.trim()) {
+          subject = generatedSubject.trim().slice(0, 70);
+        }
+      } catch (error) {
+        console.error('Subject generation failed');
+      }
+    }
+
+    if (!subject) {
+      subject = text.slice(0, 70);
+    }
+
+    updateFormData('requestSubject', subject);
+    return subject;
+  };
   const updateFormData = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
@@ -158,7 +189,7 @@ export default function UserRequest({ isEdit = false, onClose, requestItem = {} 
     }
   };
 
-  const submit = async () => {
+  const submit = async (subject = formData.requestSubject) => {
     if (!authUser?.attributes?.userDbId) {
       Alert.alert('Error', 'User not authenticated properly. Please log in again.');
       return;
@@ -166,7 +197,7 @@ export default function UserRequest({ isEdit = false, onClose, requestItem = {} 
     const categoryId = formData.requestSubCategory || formData.requestCategory;
     const requestBody = {
       requesterId: authUser?.attributes?.userDbId,
-      requestSubject: formData.requestSubject,
+      requestSubject: subject,
       requestDescription: formData.requestDescription,
       isCalamity: Boolean(formData.isCalamity),
       isLeadVolunteer: 1,
@@ -234,7 +265,7 @@ export default function UserRequest({ isEdit = false, onClose, requestItem = {} 
   };
 
   const handleSubmit = async () => {
-    if (!formData.requestDescription) {
+    if (!formData.requestDescription?.trim()) {
       Alert.alert('Validation Error', 'Description is required. Please fill out the Description tab.');
       return;
     }
@@ -257,8 +288,10 @@ export default function UserRequest({ isEdit = false, onClose, requestItem = {} 
 
     setLoading(true);
     try {
+      const subject = await handleGenerateSubject();
+
       const profanityResponse = await checkProfanity(
-        { subject: formData.requestSubject, description: formData.requestDescription }
+        { subject, description: formData.requestDescription }
       );
       if (profanityResponse?.contains_profanity) {
         Alert.alert(
@@ -279,7 +312,7 @@ export default function UserRequest({ isEdit = false, onClose, requestItem = {} 
 
         const defaultCategories = ["Health", "Education", "Electronics", "General"];
         let response = await predictCategories(
-          { subject: formData.requestSubject, description: formData.requestDescription }
+          { subject, description: formData.requestDescription }
         );
         const rawCategories = response?.body?.categories ?? [];
         const formattedCategories = rawCategories.map((cat) => ({
@@ -305,7 +338,7 @@ export default function UserRequest({ isEdit = false, onClose, requestItem = {} 
               } else {
                 formData.requestSubCategory = category.category_number;
               }
-              await submit();
+              await submit(subject);
             } catch (error) {
               console.error('Error submitting request with category:', error);
               Alert.alert('Error', 'Failed to submit request. Please try again.');
@@ -321,7 +354,7 @@ export default function UserRequest({ isEdit = false, onClose, requestItem = {} 
           [...alertCategories]
         );
       } else {
-        await submit();
+        await submit(subject);
         setLoading(false);
       }
     } catch (error) {
@@ -447,9 +480,13 @@ export default function UserRequest({ isEdit = false, onClose, requestItem = {} 
               <Input
                 style={styles.input}
                 maxLength={70}
+                editable={!loading}
                 placeholder="Enter subject..."
                 value={formData.requestSubject}
-                onChangeText={(text) => updateFormData('requestSubject', text)}
+                onChangeText={(text) => {
+                  hasUserEditedSubjectRef.current = true;
+                  updateFormData('requestSubject', text);
+                }}
               />
             </View>
 
@@ -491,6 +528,7 @@ export default function UserRequest({ isEdit = false, onClose, requestItem = {} 
                   multiline
                   scrollEnabled={true}
                   maxLength={500}
+                  editable={!loading}
                   placeholder="Describe your request..."
                   // FIX: drive value directly from description (single source of truth)
                   value={description}
